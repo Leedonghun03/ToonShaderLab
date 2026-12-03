@@ -30,8 +30,17 @@ namespace ToonShaderLab.Editor
             new GUIContent("매끄러움 (A.G)", "표면 마스크의 G 채널을 표시합니다."),
             new GUIContent("하이라이트만 보기", "기본색과 툰 명암을 제외한 하이라이트 기여분을 표시합니다."),
             new GUIContent("발광 범위", "원본 UV0의 발광 마스크 R 채널을 표시합니다."),
-            new GUIContent("발광만 보기", "주 광원과 툰 명암에 독립적인 표면 발광만 표시합니다.")
+            new GUIContent("발광만 보기", "주 광원과 툰 명암에 독립적인 표면 발광만 표시합니다."),
+            new GUIContent("부위 번호 (M.R)", "부위 번호 1~5를 빨강 / 노랑 / 초록 / 파랑 / 자홍으로 표시합니다."),
+            new GUIContent("MatCap 마스크 (A.B)", "표면 마스크의 B 채널을 표시합니다. 흰색이 MatCap 적용 영역입니다."),
+            new GUIContent("MatCap만 보기", "합성 전 MatCap 색 × 적용 가중치를 표시합니다. MatCap이 꺼져 있으면 검정색입니다."),
+            new GUIContent("그림자 보정값 (N.B)", "N 텍스처의 B 채널을 표시합니다. 회색(0.5)이 중립입니다."),
+            new GUIContent("최종 노멀", "명암·하이라이트에 쓰는 월드 공간 노멀을 색으로 표시합니다. 노멀맵이 꺼져 있으면 기하 노멀입니다.")
         };
+        private static readonly string[] MatCapBlendNames = { "알파 블렌드", "더하기", "오버레이" };
+        private bool matCapOpen = true;
+        private bool partShadingOpen = true;
+        private bool outlineBaseOpen = true;
         private static readonly GUIContent[] VisibleFaces =
         {
             new GUIContent("양면 표시"),
@@ -96,12 +105,15 @@ namespace ToonShaderLab.Editor
             });
             DrawSection("2. 툰 명암", ref shadingOpen, () =>
                 DrawShading(materialEditor, properties, litColor, shadowColor, shadowStrength, threshold, softness));
+            DrawSection("2-1. 부위별 2단 그림자", ref partShadingOpen, () => DrawPartShading(materialEditor, properties));
             DrawSection("3. 아웃라인", ref outlineOpen, () =>
                 DrawOutline(materialEditor, outlineEnabled, outlineWidth, outlineColor));
+            DrawSection("3-1. 바탕색 외곽선", ref outlineBaseOpen, () => DrawOutlineBaseColor(materialEditor, properties));
             DrawSection("4. 기본 하이라이트", ref highlightOpen, () =>
                 DrawHighlight(materialEditor, highlightEnabled, highlightMask, materialMask, surfaceMask,
                     highlightColor, highlightIntensity, highlightSmoothness));
             DrawSection("5. 기본 발광", ref emissionOpen, () => DrawEmission(materialEditor, properties));
+            DrawSection("5-1. MatCap 반사", ref matCapOpen, () => DrawMatCap(materialEditor, properties));
             DrawSection("6. 화면 확인", ref previewOpen, () => DrawPreview(materialEditor, displayMode));
             DrawSection("추가 설정", ref advancedOpen, () =>
                 DrawPopup(materialEditor, cull, new GUIContent("표시할 면", "기본은 앞면만 표시합니다. 투명 표현을 켜는 기능은 아닙니다."), VisibleFaces));
@@ -148,8 +160,13 @@ namespace ToonShaderLab.Editor
             editor.ShaderProperty(threshold, new GUIContent("명암 경계", "값을 높일수록 어두운 영역이 넓어집니다. 기본값은 0입니다."));
             editor.ShaderProperty(softness, new GUIContent("경계 부드러움", "값이 작으면 경계가 또렷하고, 크면 부드럽게 이어집니다. 기본값은 0.05입니다."));
             EditorGUILayout.LabelField("명암 경계 ↑ : 어두운 영역 증가 / 부드러움 ↑ : 완만한 경계", EditorStyles.wordWrappedMiniLabel);
+            editor.ShaderProperty(FindProperty("_LightIntensityLimit", properties), new GUIContent("광원 밝기 상한", "캐릭터에 들어오는 주 광원의 최대 채널을 이 값으로 제한합니다. 색조는 유지하며 확산광과 하이라이트 모두에 적용합니다. 기본값은 1.4입니다 (톤 매핑 없음 기준 잠정값)."));
+            var ambient = FindProperty("_CharacterAmbientEnabled", properties);
+            editor.ShaderProperty(ambient, new GUIContent("캐릭터 주변광 (시험)", "기본색 × 주변광 색을 명암 결과에 더합니다. 어두운 색의 푸른 기를 보정하려는 시험 기능이며 피부도 함께 밝아집니다."));
+            using (new EditorGUI.DisabledScope(!ambient.hasMixedValue && ambient.floatValue < 0.5f))
+                DrawColor(editor, FindProperty("_CharacterAmbientColor", properties), new GUIContent("주변광 색"));
             EditorGUILayout.Space(4);
-            if (GUILayout.Button(new GUIContent("명암 설정 초기화", "선택한 머티리얼의 명암 색 / 강도 / 경계 / 부드러움을 셰이더 공통 기본값으로 되돌립니다. 강도는 1이며 얼굴용 시작값도 초기화됩니다. 텍스처와 전체 색상은 유지합니다. Ctrl+Z로 취소할 수 있습니다.")))
+            if (GUILayout.Button(new GUIContent("명암 설정 초기화", "선택한 머티리얼의 명암 색 / 강도 / 경계 / 부드러움 / 광원 밝기 상한을 셰이더 공통 기본값으로 되돌립니다. 강도는 1이며 얼굴용 시작값도 초기화됩니다. 텍스처와 전체 색상은 유지합니다. Ctrl+Z로 취소할 수 있습니다.")))
                 ResetShading(editor, properties);
         }
 
@@ -223,6 +240,86 @@ namespace ToonShaderLab.Editor
             EditorGUILayout.LabelField("표면 발광과 Bloom은 별개입니다. 먼저 후처리를 끄고 적용 범위를 확인하세요.", EditorStyles.wordWrappedMiniLabel);
         }
 
+        private static void DrawMatCap(MaterialEditor editor, MaterialProperty[] properties)
+        {
+            // [Toggle(_MATCAP_ON)] 속성이라 ShaderProperty로 바꾸면 키워드도 함께 바뀐다.
+            var enabled = FindProperty("_MatCapEnabled", properties);
+            editor.ShaderProperty(enabled, new GUIContent("MatCap 사용", "부위 번호(M.R)별 MatCap 텍스처를 툰 명암 결과 위에 합성합니다. 적용 영역은 표면 마스크 A.B × 부위별 알파 배율입니다."));
+            WarnIfSrgbTexture(FindProperty("_MaterialMask", properties), "재질 마스크 (M)");
+            WarnIfSrgbTexture(FindProperty("_SurfaceMask", properties), "표면 마스크 (A)");
+            using (new EditorGUI.DisabledScope(!enabled.hasMixedValue && enabled.floatValue < 0.5f))
+            {
+                for (int i = 1; i <= 5; i++)
+                {
+                    EditorGUILayout.Space(2);
+                    EditorGUILayout.LabelField("부위 " + i, EditorStyles.boldLabel);
+                    editor.TexturePropertySingleLine(new GUIContent("MatCap 텍스처", "구 형태의 반사 텍스처입니다. 비어 있으면 검정으로 계산합니다."), FindProperty("_MatCapTex" + i, properties));
+                    DrawColor(editor, FindProperty("_MatCapTint" + i, properties), new GUIContent("색조", "MatCap 색에 곱합니다."));
+                    var blend = FindProperty("_MatCapBlend" + i, properties);
+                    bool previousMixed = EditorGUI.showMixedValue;
+                    EditorGUI.showMixedValue = blend.hasMixedValue;
+                    EditorGUI.BeginChangeCheck();
+                    int selected = EditorGUILayout.Popup("합성 방식", Mathf.Clamp(Mathf.RoundToInt(blend.floatValue), 0, 2), MatCapBlendNames);
+                    if (EditorGUI.EndChangeCheck())
+                    {
+                        editor.RegisterPropertyChangeUndo("MatCap 합성 방식");
+                        blend.floatValue = selected;
+                    }
+                    EditorGUI.showMixedValue = previousMixed;
+                    editor.ShaderProperty(FindProperty("_MatCapColorScale" + i, properties), new GUIContent("색 배율", "MatCap 색의 밝기 배율입니다. 오버레이는 0.5가 중립입니다."));
+                    editor.ShaderProperty(FindProperty("_MatCapAlphaScale" + i, properties), new GUIContent("알파 배율", "A.B에 곱하는 적용 강도입니다. 0이면 이 부위는 바뀌지 않습니다."));
+                }
+            }
+            EditorGUILayout.LabelField("표시 모드 '부위 번호'와 'MatCap 마스크'로 적용 부위를 먼저 확인하세요. 톤 매핑이 없으면 더하기 합성은 1.0에서 잘릴 수 있습니다.", EditorStyles.wordWrappedMiniLabel);
+        }
+
+        private static void DrawOutlineBaseColor(MaterialEditor editor, MaterialProperty[] properties)
+        {
+            // [Toggle(_OUTLINE_BASECOLOR_ON)] 속성이라 ShaderProperty로 바꾸면 키워드도 함께 바뀐다.
+            var enabled = FindProperty("_OutlineUseBaseColor", properties);
+            editor.ShaderProperty(enabled, new GUIContent("바탕색 외곽선 사용", "외곽선을 기본 텍스처 색 × 부위별 외곽선 색 × 어둡기로 그립니다. 끄면 '3. 아웃라인'의 선 색상을 씁니다."));
+            using (new EditorGUI.DisabledScope(!enabled.hasMixedValue && enabled.floatValue < 0.5f))
+            {
+                editor.ShaderProperty(FindProperty("_OutlineDarkness", properties), new GUIContent("어둡기", "바탕색에 곱하는 값입니다. 작을수록 선이 어둡습니다."));
+                for (int i = 1; i <= 5; i++)
+                    DrawColor(editor, FindProperty("_OutlinePartColor" + i, properties), new GUIContent("부위 " + i + " 외곽선 색"));
+            }
+        }
+
+        private static void DrawPartShading(MaterialEditor editor, MaterialProperty[] properties)
+        {
+            // [Toggle(_PART_SHADING_ON)] 속성이라 ShaderProperty로 바꾸면 키워드도 함께 바뀐다.
+            var enabled = FindProperty("_PartShadingEnabled", properties);
+            editor.ShaderProperty(enabled, new GUIContent("부위별 2단 그림자 사용", "부위 번호(M.R)별 얕은 그림자색 / 그림자색으로 3구간 명암을 계산합니다. 끄면 '2. 툰 명암'의 그림자 색 / 강도를 씁니다."));
+            var normalData = FindProperty("_NormalDataMap", properties);
+            editor.TexturePropertySingleLine(new GUIContent("N 텍스처", "RG: 노멀 / B: 그림자 경계 보정(0.5 중립). 원본 UV0를 사용합니다."), normalData);
+            WarnIfSrgbTexture(normalData, "N 텍스처");
+            WarnIfSrgbTexture(FindProperty("_MaterialMask", properties), "재질 마스크 (M)");
+            using (new EditorGUI.DisabledScope(!enabled.hasMixedValue && enabled.floatValue < 0.5f))
+            {
+                editor.ShaderProperty(FindProperty("_ShadowBiasScale", properties), new GUIContent("경계 보정 배율", "N.B가 명암 경계를 미는 양입니다. 0이면 보정하지 않습니다."));
+                editor.ShaderProperty(FindProperty("_ShallowWidth", properties), new GUIContent("얕은 그림자 폭", "첫 경계(명암 경계)와 둘째 경계 사이의 간격입니다."));
+                for (int i = 1; i <= 5; i++)
+                {
+                    EditorGUILayout.LabelField("부위 " + i, EditorStyles.boldLabel);
+                    DrawColor(editor, FindProperty("_ShallowColor" + i, properties), new GUIContent("얕은 그림자색"));
+                    DrawColor(editor, FindProperty("_PartShadowColor" + i, properties), new GUIContent("그림자색"));
+                }
+            }
+            EditorGUILayout.LabelField("M 텍스처가 없으면 모든 픽셀이 부위 5로 계산됩니다.", EditorStyles.wordWrappedMiniLabel);
+
+            // [Toggle(_NORMAL_DATA_ON)] 속성. 위 N 텍스처의 RG를 노멀로 쓴다.
+            EditorGUILayout.Space(4);
+            var normalEnabled = FindProperty("_NormalDataEnabled", properties);
+            editor.ShaderProperty(normalEnabled, new GUIContent("노멀맵 사용 (N.RG)", "N 텍스처의 RG를 접선 공간 노멀로 씁니다. 외곽선과 DepthNormals는 기하 노멀을 그대로 씁니다."));
+            using (new EditorGUI.DisabledScope(!normalEnabled.hasMixedValue && normalEnabled.floatValue < 0.5f))
+            {
+                editor.ShaderProperty(FindProperty("_NormalShadingStrength", properties), new GUIContent("명암·하이라이트 강도", "그림자 경계가 지저분해지면 이 값만 낮춥니다."));
+                editor.ShaderProperty(FindProperty("_NormalMatCapStrength", properties), new GUIContent("MatCap 강도", "MatCap 반사에 쓰는 노멀의 강도입니다."));
+                editor.ShaderProperty(FindProperty("_NormalFlipGreen", properties), new GUIContent("녹색(G) 반전", "볼록한 테두리가 오목하게 보이면 켭니다."));
+            }
+        }
+
         private static void DrawPreview(MaterialEditor editor, MaterialProperty mode)
         {
             DrawPopup(editor, mode, new GUIContent("표시 모드", "확인하려는 내용을 선택합니다. 머티리얼에 저장되며 Game 화면에도 적용됩니다."), DisplayModes);
@@ -259,6 +356,21 @@ namespace ToonShaderLab.Editor
                     break;
                 case 9:
                     message = "조명과 독립적인 추가 발광입니다. 발광이 꺼져 있거나 강도가 0이면 검정색입니다.";
+                    break;
+                case 10:
+                    message = "부위 번호 1 빨강 / 2 노랑 / 3 초록 / 4 파랑 / 5 자홍. MatCap 설정은 이 번호를 기준으로 합니다.";
+                    break;
+                case 11:
+                    message = "MatCap을 적용할 영역입니다. 흰색일수록 강하게 적용됩니다.";
+                    break;
+                case 12:
+                    message = "합성 전 MatCap 기여분입니다. 카메라를 돌리면 반사가 화면 기준으로 따라옵니다.";
+                    break;
+                case 13:
+                    message = "그림자 경계 보정값 N.B입니다. 회색이 중립, 밝으면 밝은 쪽, 어두우면 그림자 쪽으로 경계를 밉니다.";
+                    break;
+                case 14:
+                    message = "명암·하이라이트에 쓰는 최종 노멀입니다. 노멀맵을 켜면 니트 무늬와 장식 음각이 색 변화로 보여야 합니다.";
                     break;
                 case 7:
                     message = "추가되는 하이라이트만 표시합니다. 광원 또는 카메라를 움직여 반응을 확인하세요. 하이라이트가 꺼져 있거나 강도가 0이면 검정색입니다.";
@@ -315,6 +427,7 @@ namespace ToonShaderLab.Editor
             FindProperty("_ShadowStrength", properties).floatValue = 1;
             FindProperty("_ShadeThreshold", properties).floatValue = 0;
             FindProperty("_ShadeSoftness", properties).floatValue = 0.05f;
+            FindProperty("_LightIntensityLimit", properties).floatValue = 1.4f;
             Undo.CollapseUndoOperations(group);
         }
     }

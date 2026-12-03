@@ -11,7 +11,8 @@ Material:
   m_Shader: {fileID: 4800000, guid: 138989981f08494cb076053470d35378, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _OUTLINE_BASECOLOR_ON
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
@@ -25,6 +26,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _NormalDataMap:
+        m_Texture: {fileID: 2800000, guid: db35405e0338cca4d8db386af792a5e9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BaseMap:
         m_Texture: {fileID: 2800000, guid: 69f4d9bc5a6aea74d88e16ca9a76f0b5, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -70,7 +75,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MaterialMask:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 4daa625c452374442867b662bca68929, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
@@ -107,6 +112,11 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _OutlineUseBaseColor: 1
+    - _OutlineDarkness: 0.3
+    - _PartShadingEnabled: 0
+    - _ShadowBiasScale: 1
+    - _ShallowWidth: 0.33
     - _AddPrecomputedVelocity: 0
     - _AlphaClip: 0
     - _AlphaToMask: 0
@@ -134,7 +144,7 @@ Material:
     - _HighlightEnabled: 0
     - _HighlightIntensity: 2
     - _HighlightSmoothness: 1
-    - _LocalToneEnabled: 1
+    - _LocalToneEnabled: 0
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _OutlineEnabled: 1
@@ -142,7 +152,7 @@ Material:
     - _Parallax: 0.005
     - _QueueOffset: 0
     - _ReceiveShadows: 1
-    - _RegionColorEnabled: 1
+    - _RegionColorEnabled: 0
     - _RegionSaturationG: 1
     - _RegionSaturationR: 1.6
     - _ShadeSoftness: 0.05
@@ -158,6 +168,21 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
+    - _OutlinePartColor1: {r: 1, g: 0.5028866, b: 0.5028866, a: 1}
+    - _OutlinePartColor2: {r: 1, g: 1, b: 1, a: 1}
+    - _OutlinePartColor3: {r: 1, g: 1, b: 1, a: 1}
+    - _OutlinePartColor4: {r: 1, g: 1, b: 1, a: 1}
+    - _OutlinePartColor5: {r: 1, g: 1, b: 1, a: 1}
+    - _ShallowColor1: {r: 0.9490196, g: 0.8537455, b: 0.80784315, a: 1}
+    - _PartShadowColor1: {r: 0.9019608, g: 0.78169936, b: 0.72156864, a: 1}
+    - _ShallowColor2: {r: 0.93, g: 0.845087, b: 0.837, a: 1}
+    - _PartShadowColor2: {r: 0.9, g: 0.81645566, b: 0.8088607, a: 1}
+    - _ShallowColor3: {r: 0.9, g: 0.9, b: 0.9, a: 1}
+    - _PartShadowColor3: {r: 0.8, g: 0.8, b: 0.8, a: 1}
+    - _ShallowColor4: {r: 0.9, g: 0.9, b: 0.9, a: 1}
+    - _PartShadowColor4: {r: 0.8, g: 0.8, b: 0.8, a: 1}
+    - _ShallowColor5: {r: 0.9, g: 0.9, b: 0.9, a: 1}
+    - _PartShadowColor5: {r: 0.8, g: 0.8, b: 0.8, a: 1}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _CheekTint: {r: 1, g: 0.55, b: 0.68, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}

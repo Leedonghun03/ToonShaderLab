@@ -7,6 +7,11 @@ struct ToonOutlineVaryings
 {
     float4 positionCS : SV_POSITION;
     half fogFactor : TEXCOORD0;
+    #if defined(_OUTLINE_BASECOLOR_ON)
+        // 바탕색 외곽선: 기본색 UV와 부위 번호용 원본 UV0
+        float2 uv : TEXCOORD1;
+        float2 maskUV : TEXCOORD2;
+    #endif
     UNITY_VERTEX_INPUT_INSTANCE_ID
     UNITY_VERTEX_OUTPUT_STEREO
 };
@@ -43,6 +48,10 @@ ToonOutlineVaryings ToonOutlineVertex(ToonAttributes input)
     positionCS.xy += offsetNDC * positionCS.w;
     output.positionCS = positionCS;
     output.fogFactor = ComputeFogFactor(positionCS.z);
+    #if defined(_OUTLINE_BASECOLOR_ON)
+        output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+        output.maskUV = input.uv;
+    #endif
     return output;
 }
 
@@ -50,7 +59,19 @@ half4 ToonOutlineFragment(ToonOutlineVaryings input) : SV_Target
 {
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-    return half4(MixFog(_OutlineColor.rgb, input.fogFactor), 1);
+    #if defined(_OUTLINE_BASECOLOR_ON)
+        // 바탕색 × 부위별 외곽선 색 × 어둡기. 부위 번호는 _M.R(1~5)이다.
+        int part = ReadPartIndex(input.maskUV);
+        half3 partColor = _OutlinePartColor5.rgb;
+        if (part == 0) partColor = _OutlinePartColor1.rgb;
+        else if (part == 1) partColor = _OutlinePartColor2.rgb;
+        else if (part == 2) partColor = _OutlinePartColor3.rgb;
+        else if (part == 3) partColor = _OutlinePartColor4.rgb;
+        half3 baseColor = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb * _BaseColor.rgb;
+        return half4(MixFog(baseColor * partColor * _OutlineDarkness, input.fogFactor), 1);
+    #else
+        return half4(MixFog(_OutlineColor.rgb, input.fogFactor), 1);
+    #endif
 }
 
 #endif
